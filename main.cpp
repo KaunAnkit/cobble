@@ -1,0 +1,328 @@
+#include <iostream>
+#include <string>
+#include <cctype>
+
+#include <cstdlib>
+
+
+using namespace std;
+
+char board[8][8] = {
+    {'r','n','b','q','k','b','n','r'},
+    {'p','p','p','p','p','p','p','p'},
+    {'.','.','.','.','.','.','.','.'},
+    {'.','.','.','.','.','.','.','.'},
+    {'.','.','.','.','.','.','.','.'},
+    {'.','.','.','.','.','.','.','.'},
+    {'P','P','P','P','P','P','P','P'},
+    {'R','N','B','Q','K','B','N','R'}
+};
+
+bool isPathClear(int sr, int sc, int dr, int dc);
+
+void makeMove(int sr,int sc, int dr,int dc){  //destination rc and source rc
+    board[dr][dc] = board[sr][sc];
+    board[sr][sc] = '.'; //char single quote 
+
+};
+
+void printBoard() {
+    for(int i = 0; i < 8; i++) {
+        cout << 8-i << "  ";
+
+        for(int j = 0; j < 8; j++) {
+            cout << board[i][j] << " ";
+        }
+
+        cout << endl;
+    }
+
+    cout << "\n   a b c d e f g h\n";
+}
+
+bool ownCapture(int sr,int sc, int dr,int dc){
+
+    if(board[dr][dc] != '.'){
+        if(islower(board[dr][dc]) && islower(board[sr][sc]) || isupper(board[dr][dc]) && isupper(board[sr][sc])
+    ){
+            return true;
+
+        }
+        
+    }
+
+    return false;
+}
+
+bool validKnight(int sr,int sc, int dr,int dc){
+    
+    int rowDiff = abs(dr - sr);
+    int colDiff = abs(dc - sc);
+
+    if((rowDiff == 2 && colDiff == 1) ||
+       (rowDiff == 1 && colDiff == 2)){
+        return true;
+    }
+
+    return false;
+}
+
+bool validKing(int sr,int sc, int dr,int dc){
+    
+    int rowDiff = abs(dr - sr);
+    int colDiff = abs(dc - sc);
+
+    if((rowDiff == 0 && colDiff == 1) ||
+       (rowDiff == 1 && colDiff == 0) ||
+       (rowDiff == 1 && colDiff == 1)
+    ){
+        return true;
+    }
+
+    return false;
+}
+
+bool validRook(int sr, int sc, int dr, int dc){
+
+    int rowDiff = abs(dr - sr);
+    int colDiff = abs(dc - sc);
+
+    if((rowDiff >= 1 && colDiff == 0) ||
+       (rowDiff == 0 && colDiff >= 1)){
+
+        return isPathClear(sr, sc, dr, dc);
+    }
+
+    return false;
+}
+
+bool validBishop(int sr, int sc, int dr, int dc){
+
+    int rowDiff = abs(dr - sr);
+    int colDiff = abs(dc - sc);
+
+    if(rowDiff == 0){
+        return false;
+    }
+
+    if(rowDiff != colDiff){
+        return false;
+    }
+
+    if(!isPathClear(sr, sc, dr, dc)){
+        return false;
+    }
+
+    return true;
+}
+
+bool validQueen(int sr, int sc, int dr, int dc){
+
+    if( validBishop(sr, sc, dr, dc) || 
+        validRook(sr, sc, dr, dc)){
+        return true;
+    }
+
+    return false;
+}
+
+bool validPawn(int sr, int sc, int dr, int dc){
+
+    int rowDiff = dr - sr;
+    int colDiff = abs(dc - sc);
+
+    int direction = isupper(board[sr][sc]) ? -1 : 1;
+
+    // Single forward movement
+    if(rowDiff == direction && colDiff == 0 &&
+       board[dr][dc] == '.'){
+        return true;
+    }
+
+    // Diagonal capture
+    if(rowDiff == direction && colDiff == 1 &&
+       board[dr][dc] != '.' &&
+       !ownCapture(sr, sc, dr, dc)){
+        return true;
+    }
+
+    int startRow = isupper(board[sr][sc]) ? 6 : 1;
+
+    if(sr == startRow &&
+       rowDiff == 2 * direction &&
+       colDiff == 0 &&
+       board[dr][dc] == '.' &&
+       isPathClear(sr, sc, dr, dc)){
+    
+        return true;
+    }
+
+    return false;
+}
+
+
+bool findKing(bool white, int &kingRow, int &kingCol){
+
+    char king = white ? 'K' : 'k';
+
+    for(int i = 0; i < 8; i++){
+        for(int j = 0; j < 8; j++){
+            if(board[i][j] == king){
+                kingRow = i;
+                kingCol = j;
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool isInCheck(bool white){
+
+    int kingRow = -1;
+    int kingCol = -1;
+
+    if(!findKing(white, kingRow, kingCol)){
+        return false;
+    }
+
+    for(int i = 0; i < 8; i++){
+        for(int j = 0; j < 8; j++){
+            if(board[i][j] != '.' && board[i][j] != white){
+                
+            }
+        }
+    }
+}
+
+bool isPathClear(int sr, int sc, int dr, int dc){
+
+    int rowStep = 0;
+    int colStep = 0;
+
+    if(dr > sr) rowStep = 1;
+    else if(dr < sr) rowStep = -1;
+
+    if(dc > sc) colStep = 1;
+    else if(dc < sc) colStep = -1;
+
+    int r = sr + rowStep;
+    int c = sc + colStep;
+
+    while(r != dr || c != dc){
+
+        if(board[r][c] != '.'){
+            return false;
+        }
+
+        r += rowStep;
+        c += colStep;
+        
+    }
+
+    return true;
+}
+
+bool validMove(int sr, int sc, int dr, int dc){
+
+    char piece = tolower(board[sr][sc]);
+
+    switch(piece){
+
+        case 'p':
+            return validPawn(sr, sc, dr, dc);
+
+        case 'r':
+            return validRook(sr, sc, dr, dc);
+
+        case 'n':
+            return validKnight(sr, sc, dr, dc);
+
+        case 'b':
+            return validBishop(sr, sc, dr, dc);
+
+        case 'q':
+            return validQueen(sr, sc, dr, dc);
+
+        case 'k':
+            return validKing(sr, sc, dr, dc);
+
+        default:
+            return false;
+    }
+}
+
+int main() {
+
+    string move;
+    bool whiteturn = true;
+    
+    printBoard();
+
+    
+    while(true){
+        
+        cout << (whiteturn ? "White's Turn: " : "Black's Turn: ");
+
+        
+        if(!(cin >> move) || move == "exit"){
+            break;
+        }
+
+        if(move.length() != 4 || 
+            move[0] < 'a' || move[0] > 'h'||
+            move[2] < 'a' || move[2] > 'h'||
+            move[1] <  '1' || move[1] > '8' ||
+            move[3] <  '1' || move[3] > '8'){
+                cout << "Invalid Move \n";
+                continue;
+            };
+
+        int sc = move[0] - 'a';
+        int sr = 8 - (move[1] - '0');
+        int dc = move[2] - 'a';
+        int dr = 8 - (move[3] - '0');
+
+        char piece = board[sr][sc];
+
+        if(piece == '.'){
+            cout << "No piece at source!\n";
+            continue;
+        }
+
+        if(whiteturn && islower(piece)){
+            cout << "It's White's turn!\n";
+            continue;
+        }
+
+        if(!whiteturn && isupper(piece)){
+            cout << "It's Black's turn!\n";
+            continue;
+        }
+
+        if(sr == dr && sc == dc){
+            cout << "Choose a different destination!\n";
+            continue;
+        }
+
+        if(ownCapture(sr, sc, dr, dc)){
+            cout << "Cannot capture your own piece!\n";
+            continue;
+        }
+
+        if(!validMove(sr, sc, dr, dc)){
+            cout << "Invalid piece movement!\n";
+            continue;
+        }
+
+        makeMove(sr, sc, dr, dc);
+
+        whiteturn = !whiteturn;
+
+        printBoard();
+             
+    }
+
+    return 0;
+}
