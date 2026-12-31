@@ -18,6 +18,15 @@ char board[8][8] = {
     {'R','N','B','Q','K','B','N','R'}
 };
 
+bool whiteKingMoved = false;
+bool blackKingMoved = false;
+
+bool whiteLeftRookMoved = false;
+bool whiteRightRookMoved = false;
+
+bool blackLeftRookMoved = false;
+bool blackRightRookMoved = false;
+
 bool isPathClear(int sr, int sc, int dr, int dc);
 bool validMove(int sr, int sc, int dr, int dc);\
 bool hasLegalMove(bool);
@@ -40,6 +49,138 @@ void printBoard() {
     }
 
     cout << "\n   a b c d e f g h\n";
+}
+
+
+void updateCastlingRights(int sr, int sc, char piece){
+
+    if(piece == 'K'){
+        whiteKingMoved = true;
+    }
+
+    else if(piece == 'k'){
+        blackKingMoved = true;
+    }
+
+    else if(piece == 'R' && sr == 7){
+
+        if(sc == 0){
+            whiteLeftRookMoved = true;
+        }
+        else if(sc == 7){
+            whiteRightRookMoved = true;
+        }
+    }
+
+    else if(piece == 'r' && sr == 0){
+
+        if(sc == 0){
+            blackLeftRookMoved = true;
+        }
+        else if(sc == 7){
+            blackRightRookMoved = true;
+        }
+    }
+}
+
+bool isCastling(int sr, int sc, int dr, int dc){
+
+    char piece = board[sr][sc];
+
+    if(toupper(piece) != 'K'){
+        return false;
+    }
+
+    int startRow = isupper(piece) ? 7 : 0;
+
+    return sr == startRow &&
+           sc == 4 &&
+           sr == dr &&
+           abs(dc - sc) == 2;
+}
+
+bool validCastling(int sr, int sc, int dr, int dc){
+
+    if(!isCastling(sr, sc, dr, dc)){
+        return false;
+    }
+
+    bool white = isupper(board[sr][sc]);
+    bool kingside = dc > sc;
+
+    int rookCol = kingside ? 7 : 0;
+    int midCol = kingside ? 5 : 3;
+
+    char king = board[sr][sc];
+    char rook = white ? 'R' : 'r';
+
+    if(white){
+
+        if(whiteKingMoved)
+            return false;
+
+        if(kingside && whiteRightRookMoved)
+            return false;
+
+        if(!kingside && whiteLeftRookMoved)
+            return false;
+    }
+    else{
+
+        if(blackKingMoved)
+            return false;
+
+        if(kingside && blackRightRookMoved)
+            return false;
+
+        if(!kingside && blackLeftRookMoved)
+            return false;
+    }
+    if(board[sr][rookCol] != rook){
+        return false;
+    }
+    if(!isPathClear(sr, sc, sr, rookCol)){
+        return false;
+    }
+    if(isInCheck(white)){
+        return false;
+    }
+
+    makeMove(sr, sc, sr, midCol);
+
+    bool midUnsafe = isInCheck(white);
+
+    // Undo
+    board[sr][sc] = king;
+    board[sr][midCol] = '.';
+
+    if(midUnsafe){
+        return false;
+    }
+
+    makeMove(sr, sc, dr, dc);
+    makeMove(sr, rookCol, sr, midCol);
+
+    bool finalUnsafe = isInCheck(white);
+
+    board[sr][sc] = king;
+    board[sr][rookCol] = rook;
+    board[dr][dc] = '.';
+    board[sr][midCol] = '.';
+
+    return !finalUnsafe;
+}
+
+void performCastling(int sr, int sc, int dr, int dc){
+
+    bool kingside = dc > sc;
+
+    int rookCol = kingside ? 7 : 0;
+    int rookCol_new = kingside ? 5 : 3;
+
+    makeMove(sr, sc, dr, dc);
+
+    makeMove(sr, rookCol, dr, rookCol_new);
 }
 
 bool ownCapture(int sr,int sc, int dr,int dc){
@@ -302,6 +443,55 @@ bool isStalemate(bool white){
 }
 
 
+bool isPromotion(int sr, int sc, int dr, int dc){
+
+    char piece = board[sr][sc];
+
+    if(piece == 'P' && dr == 0){
+        return true;
+    }
+
+    if(piece == 'p' && dr == 7){
+        return true;
+    }
+
+    return false;
+}
+
+
+
+void promotePawn(int dr, int dc){
+
+    char choice;
+
+    bool white = isupper(board[dr][dc]);
+
+    while(true){
+
+        cout << "Choose Q R B N: ";
+
+        if(!(cin >> choice)){
+            return;
+        }
+
+        choice = toupper(choice);
+
+        if(choice == 'Q' || choice == 'R' ||
+           choice == 'B' || choice == 'N'){
+            break;
+        }
+
+        cout << "Invalid choice!\n";
+    }
+
+    if(white){
+        board[dr][dc] = choice;
+    }
+    else{
+        board[dr][dc] = tolower(choice);
+    }
+}
+
 bool validMove(int sr, int sc, int dr, int dc){
 
     char piece = tolower(board[sr][sc]);
@@ -330,6 +520,8 @@ bool validMove(int sr, int sc, int dr, int dc){
             return false;
     }
 }
+
+
 
 int main() {
 
@@ -389,7 +581,18 @@ int main() {
             continue;
         }
 
-        if(!validMove(sr, sc, dr, dc)){
+        bool castling = isCastling(sr, sc, dr, dc);
+
+        if(castling){
+
+            if(!validCastling(sr, sc, dr, dc)){
+                cout << "Invalid Castling!\n";
+                continue;
+            }
+
+        }
+        else if(!validMove(sr, sc, dr, dc)){
+
             cout << "Invalid piece movement!\n";
             continue;
         }
@@ -402,9 +605,14 @@ int main() {
             continue;
         }
 
-        makeMove(sr, sc, dr, dc);
+        bool promotion = isPromotion(sr, sc, dr, dc);
 
-        
+        if(castling){
+            performCastling(sr, sc, dr, dc);
+        }
+        else{
+            makeMove(sr, sc, dr, dc);
+        }
 
         if(isInCheck(whiteturn)){
 
@@ -413,6 +621,10 @@ int main() {
         
             cout << "Your king is in check!\n";
             continue;
+        }
+
+        if(promotion){
+            promotePawn(dr, dc);
         }
 
         whiteturn = !whiteturn;
