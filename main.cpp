@@ -19,6 +19,8 @@ char board[8][8] = {
 };
 
 bool isPathClear(int sr, int sc, int dr, int dc);
+bool validMove(int sr, int sc, int dr, int dc);\
+bool hasLegalMove(bool);
 
 void makeMove(int sr,int sc, int dr,int dc){  //destination rc and source rc
     board[dr][dc] = board[sr][sc];
@@ -189,11 +191,15 @@ bool isInCheck(bool white){
 
     for(int i = 0; i < 8; i++){
         for(int j = 0; j < 8; j++){
-            if(board[i][j] != '.' && board[i][j] != white){
-                
+            if(!white && isupper(board[i][j])||
+                white && islower(board[i][j])){
+                if(validMove(i,j,kingRow,kingCol)){
+                    return true;
+                }
             }
         }
     }
+    return false;
 }
 
 bool isPathClear(int sr, int sc, int dr, int dc){
@@ -223,6 +229,78 @@ bool isPathClear(int sr, int sc, int dr, int dc){
 
     return true;
 }
+
+bool hasLegalMove(bool white){
+
+    for(int sr = 0; sr < 8; sr++){
+        for(int sc = 0; sc < 8; sc++){
+
+            char piece = board[sr][sc];
+            if(piece == '.'){
+                continue;
+            }
+            if((white && islower(piece)) ||
+               (!white && isupper(piece))){
+                continue;
+            }
+
+            for(int dr = 0; dr < 8; dr++){
+                for(int dc = 0; dc < 8; dc++){
+
+                    if(ownCapture(sr, sc, dr, dc)){
+                        continue;
+                    }
+
+                    if(tolower(board[dr][dc]) == 'k'){
+                        continue;
+                    }
+
+                    if(!validMove(sr, sc, dr, dc)){
+                        continue;
+                    }
+
+                    char movingPiece = board[sr][sc];
+                    char capturedPiece = board[dr][dc];
+
+                    makeMove(sr, sc, dr, dc);
+
+                    bool safe = !isInCheck(white);
+
+                    board[sr][sc] = movingPiece;
+                    board[dr][dc] = capturedPiece;
+
+                    if(safe){
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+
+bool isCheckmate(bool white){
+
+    if(!hasLegalMove(white) && isInCheck(white)){
+        return true;
+    }
+
+    return false;
+
+}
+
+bool isStalemate(bool white){
+
+    if(!hasLegalMove(white) && !isInCheck(white)){
+        return true;
+    }
+
+    return false;
+
+}
+
 
 bool validMove(int sr, int sc, int dr, int dc){
 
@@ -316,11 +394,52 @@ int main() {
             continue;
         }
 
+        char movingPiece = board[sr][sc];
+        char capturedPiece = board[dr][dc];
+
+        if(tolower(board[dr][dc]) == 'k'){
+            cout << "Cannot capture the king!\n";
+            continue;
+        }
+
         makeMove(sr, sc, dr, dc);
+
+        
+
+        if(isInCheck(whiteturn)){
+
+            board[sr][sc] = movingPiece;
+            board[dr][dc] = capturedPiece;
+        
+            cout << "Your king is in check!\n";
+            continue;
+        }
 
         whiteturn = !whiteturn;
 
         printBoard();
+
+        if(isCheckmate(whiteturn)){
+            cout << "CHECKMATE!\n";
+        
+            if(whiteturn){
+                cout << "Black Wins!\n";
+            }
+            else{
+                cout << "White Wins!\n";
+            }
+        
+            break;
+        }
+        
+        if(isStalemate(whiteturn)){
+            cout << "STALEMATE! Game Drawn.\n";
+            break;
+        }
+    
+        if(isInCheck(whiteturn)){
+            cout << "CHECK!\n";
+        }
              
     }
 
