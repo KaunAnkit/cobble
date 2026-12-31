@@ -27,9 +27,14 @@ bool whiteRightRookMoved = false;
 bool blackLeftRookMoved = false;
 bool blackRightRookMoved = false;
 
+int enPassantRow = -1;
+int enPassantCol = -1;
+
 bool isPathClear(int sr, int sc, int dr, int dc);
-bool validMove(int sr, int sc, int dr, int dc);\
-bool hasLegalMove(bool);
+bool validMove(int sr, int sc, int dr, int dc);
+bool findKing(bool white, int &kingRow, int &kingCol);
+bool isInCheck(bool white);
+bool hasLegalMove(bool white);
 
 void makeMove(int sr,int sc, int dr,int dc){  //destination rc and source rc
     board[dr][dc] = board[sr][sc];
@@ -276,13 +281,11 @@ bool validPawn(int sr, int sc, int dr, int dc){
 
     int direction = isupper(board[sr][sc]) ? -1 : 1;
 
-    // Single forward movement
     if(rowDiff == direction && colDiff == 0 &&
        board[dr][dc] == '.'){
         return true;
     }
 
-    // Diagonal capture
     if(rowDiff == direction && colDiff == 1 &&
        board[dr][dc] != '.' &&
        !ownCapture(sr, sc, dr, dc)){
@@ -343,6 +346,53 @@ bool isInCheck(bool white){
     return false;
 }
 
+void updateEnPassant(int sr, int sc, int dr, int dc,
+    char movingPiece){
+
+
+    enPassantRow = -1;
+    enPassantCol = -1;
+
+
+    if(tolower(movingPiece) == 'p' && abs(dr - sr) == 2){
+
+        enPassantRow = (sr + dr) / 2;
+        enPassantCol = dc;
+    }
+}
+
+bool isEnPassant(int sr, int sc, int dr, int dc){
+    
+
+    char piece = board[sr][sc];
+
+    if(tolower(piece) != 'p' ){return false;}
+    if(dr != enPassantRow || dc != enPassantCol){return false;}
+    if(board[dr][dc] != '.'){return false;}
+    
+    int direction = isupper(piece) ? -1 : 1;
+
+    if(dr - sr != direction || abs(dc - sc) != 1){
+        return false;
+    }
+
+    char enemyPawn = isupper(piece) ? 'p' : 'P';
+
+    if(board[sr][dc] != enemyPawn){
+        return false;
+    }
+
+    return true;
+}
+
+void performEnPassant(int sr, int sc, int dr, int dc){
+
+    makeMove(sr,sc,dr,dc);
+
+    board[sr][dc] = '.';
+
+}
+
 bool isPathClear(int sr, int sc, int dr, int dc){
 
     int rowStep = 0;
@@ -371,6 +421,36 @@ bool isPathClear(int sr, int sc, int dr, int dc){
     return true;
 }
 
+
+bool tryMove(int sr, int sc, int dr, int dc, bool white, bool trial){
+    char moving = board[sr][sc];
+    char target = board[dr][dc];
+    if(ownCapture(sr, sc, dr, dc) || tolower(target) == 'k') return false;
+
+    if(isCastling(sr, sc, dr, dc)){
+        if(!validCastling(sr, sc, dr, dc)) return false;
+        if(!trial) performCastling(sr, sc, dr, dc);
+        return true;
+    }
+
+    bool ep = isEnPassant(sr, sc, dr, dc);
+    char adjacent = board[sr][dc];
+    if(ep){
+        performEnPassant(sr, sc, dr, dc);
+    } else {
+        if(!validMove(sr, sc, dr, dc)) return false;
+        makeMove(sr, sc, dr, dc);
+    }
+
+    bool safe = !isInCheck(white);
+    if(trial || !safe){
+        board[sr][sc] = moving;
+        board[dr][dc] = target;
+        if(ep) board[sr][dc] = adjacent;
+    }
+    return safe;
+}
+
 bool hasLegalMove(bool white){
 
     for(int sr = 0; sr < 8; sr++){
@@ -388,31 +468,7 @@ bool hasLegalMove(bool white){
             for(int dr = 0; dr < 8; dr++){
                 for(int dc = 0; dc < 8; dc++){
 
-                    if(ownCapture(sr, sc, dr, dc)){
-                        continue;
-                    }
-
-                    if(tolower(board[dr][dc]) == 'k'){
-                        continue;
-                    }
-
-                    if(!validMove(sr, sc, dr, dc)){
-                        continue;
-                    }
-
-                    char movingPiece = board[sr][sc];
-                    char capturedPiece = board[dr][dc];
-
-                    makeMove(sr, sc, dr, dc);
-
-                    bool safe = !isInCheck(white);
-
-                    board[sr][sc] = movingPiece;
-                    board[dr][dc] = capturedPiece;
-
-                    if(safe){
-                        return true;
-                    }
+                    if(tryMove(sr, sc, dr, dc, white, true)) return true;
                 }
             }
         }
@@ -581,47 +637,18 @@ int main() {
             continue;
         }
 
-        bool castling = isCastling(sr, sc, dr, dc);
-
-        if(castling){
-
-            if(!validCastling(sr, sc, dr, dc)){
-                cout << "Invalid Castling!\n";
-                continue;
-            }
-
-        }
-        else if(!validMove(sr, sc, dr, dc)){
-
-            cout << "Invalid piece movement!\n";
-            continue;
-        }
-
-        char movingPiece = board[sr][sc];
-        char capturedPiece = board[dr][dc];
-
-        if(tolower(board[dr][dc]) == 'k'){
-            cout << "Cannot capture the king!\n";
-            continue;
-        }
-
+        char captured = board[dr][dc];
         bool promotion = isPromotion(sr, sc, dr, dc);
 
-        if(castling){
-            performCastling(sr, sc, dr, dc);
-        }
-        else{
-            makeMove(sr, sc, dr, dc);
-        }
-
-        if(isInCheck(whiteturn)){
-
-            board[sr][sc] = movingPiece;
-            board[dr][dc] = capturedPiece;
-        
-            cout << "Your king is in check!\n";
+        if(!tryMove(sr, sc, dr, dc, whiteturn, false)){
+            cout << "Illegal move!\n";
             continue;
         }
+
+       
+        updateCastlingRights(sr, sc, piece);
+        if(tolower(captured) == 'r') updateCastlingRights(dr, dc, captured);
+        updateEnPassant(sr, sc, dr, dc, piece);
 
         if(promotion){
             promotePawn(dr, dc);
