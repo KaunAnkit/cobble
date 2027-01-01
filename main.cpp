@@ -1,8 +1,10 @@
 #include <iostream>
 #include <string>
 #include <cctype>
+#include "engine.h"
 
 #include <cstdlib>
+#include <chrono>
 
 
 using namespace std;
@@ -17,6 +19,7 @@ char board[8][8] = {
     {'P','P','P','P','P','P','P','P'},
     {'R','N','B','Q','K','B','N','R'}
 };
+
 
 bool whiteKingMoved = false;
 bool blackKingMoved = false;
@@ -55,6 +58,8 @@ void printBoard() {
 
     cout << "\n   a b c d e f g h\n";
 }
+
+
 
 
 void updateCastlingRights(int sr, int sc, char piece){
@@ -586,6 +591,19 @@ int main() {
     
     printBoard();
 
+    vector<Move> moves = generateLegalMoves(true);
+
+    cout << "Total legal moves: " << moves.size() << endl;
+
+    for(Move m : moves){
+
+        cout << char('a' + m.sc)
+             << 8 - m.sr
+             << char('a' + m.dc)
+             << 8 - m.dr
+             << endl;
+    }
+
     
     while(true){
         
@@ -658,6 +676,8 @@ int main() {
 
         printBoard();
 
+        cout << "Evaluation: " << evaluateBoard() << endl;
+
         if(isCheckmate(whiteturn)){
             cout << "CHECKMATE!\n";
         
@@ -674,6 +694,29 @@ int main() {
         if(isStalemate(whiteturn)){
             cout << "STALEMATE! Game Drawn.\n";
             break;
+        }
+
+        auto start = chrono::steady_clock::now();
+
+        Move best = iterativeDeepening(whiteturn, 20, 2000);
+
+        auto end = chrono::steady_clock::now();
+
+        auto duration = chrono::duration_cast<chrono::milliseconds>(
+            end - start
+        );
+
+        cout << "Nodes explored: " << nodes << endl;
+        cout << "Time taken: " << duration.count() << " ms" << endl;
+
+        if(best.sr != -1){
+
+            cout << "Engine suggests: "
+                << char('a' + best.sc)
+                << 8 - best.sr
+                << char('a' + best.dc)
+                << 8 - best.dr
+                << endl;
         }
     
         if(isInCheck(whiteturn)){
